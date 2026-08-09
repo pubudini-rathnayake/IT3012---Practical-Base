@@ -26,6 +26,17 @@ class VisualGridHuntGame:
             if pos_tuple != (0, 0) and pos_tuple not in self.walls:
                 self.food_positions.add(pos_tuple)
 
+                # --- LAB 1 STEP 2.1: Add Toxic Traps ---
+        self.toxic_traps = set()
+        num_traps = 5  # You can choose how many traps to spawn
+        while len(self.toxic_traps) < num_traps:
+            tx = random.randint(0, self.width - 1)
+            ty = random.randint(0, self.height - 1)
+            trap_pos = (tx, ty)
+            # Avoid (0,0), walls, and existing food
+            if trap_pos != (0, 0) and trap_pos not in self.walls and trap_pos not in self.food_positions:
+                self.toxic_traps.add(trap_pos)
+
         # Generate adversarial opponents
         self.opponents = []
         while len(self.opponents) < num_opponents:
@@ -45,6 +56,7 @@ class VisualGridHuntGame:
             'opponent_positions': [list(op) for op in self.opponents],
             'smells_food': tuple(self.agent_pos) in self.food_positions,
             'hit_wall': tuple(self.agent_pos) in self.walls,
+            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,  # --- LAB 1 STEP 2.2 ---
             'collision': self.collision,
             'score': self.score,
             'remaining_food': len(self.food_positions)
@@ -72,6 +84,10 @@ class VisualGridHuntGame:
         if tuple_pos in self.food_positions:
             self.food_positions.remove(tuple_pos)
             self.score += 20
+
+         # --- LAB 1 STEP 2.3: Check if stepping on toxic trap ---
+        if tuple_pos in self.toxic_traps:
+            self.score -= 15  # Penalty for stepping on a trap   
 
         for op in self.opponents:
             move = random.choice(['Up', 'Down', 'Left', 'Right', 'Stay'])
@@ -138,6 +154,22 @@ class GridGameGUI:
                 if self.cell_size >= 40 and (x, y) in self.env.walls:
                     self.canvas.create_text(x1 + self.cell_size / 2, y1 + self.cell_size / 2, text="W", fill="white",
                                             font=("Arial", 8, "bold"))
+
+                    # --- LAB 1 STEP 2.3: Draw Toxic Traps (Purple Shapes) ---
+        for tx, ty in self.env.toxic_traps:
+            offset = self.cell_size * 0.2
+            x1 = tx * self.cell_size + offset
+            y1 = (self.env.height - 1 - ty) * self.cell_size + offset
+            # Draw a purple diamond/triangle shape for trap
+            x_center = tx * self.cell_size + self.cell_size / 2
+            y_center = (self.env.height - 1 - ty) * self.cell_size + self.cell_size / 2
+            self.canvas.create_polygon(
+                x_center, y1,                  # Top point
+                x1 + self.cell_size * 0.6, y_center, # Right point
+                x_center, y1 + self.cell_size * 0.6, # Bottom point
+                x1, y_center,                  # Left point
+                fill="#9b30ff", outline="#6a0dad"
+            )
 
         for fx, fy in self.env.food_positions:
             offset = self.cell_size * 0.25
