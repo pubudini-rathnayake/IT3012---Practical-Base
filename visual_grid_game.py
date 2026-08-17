@@ -1,6 +1,7 @@
 # visual_grid_game.py
 import random
 import tkinter as tk
+from agent import SearchAgent
 
 
 class VisualGridHuntGame:
@@ -26,7 +27,7 @@ class VisualGridHuntGame:
             if pos_tuple != (0, 0) and pos_tuple not in self.walls:
                 self.food_positions.add(pos_tuple)
 
-                # --- LAB 1 STEP 2.1: Add Toxic Traps ---
+        # --- LAB 1 STEP 2.1: Add Toxic Traps ---
         self.toxic_traps = set()
         num_traps = 5  # You can choose how many traps to spawn
         while len(self.toxic_traps) < num_traps:
@@ -50,16 +51,13 @@ class VisualGridHuntGame:
         self.steps = 0
         self.collision = False
 
-    def get_percept(self) -> dict:
+    def get_percept(self):
+        x, y = self.agent_pos
         return {
-            'agent_pos': list(self.agent_pos),
-            'opponent_positions': [list(op) for op in self.opponents],
-            'smells_food': tuple(self.agent_pos) in self.food_positions,
-            'hit_wall': tuple(self.agent_pos) in self.walls,
-            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,  # --- LAB 1 STEP 2.2 ---
-            'collision': self.collision,
-            'score': self.score,
-            'remaining_food': len(self.food_positions)
+            'agent_pos' : (x, y),
+            'grid_size' : (self.width, self.height),
+            'walls'     : list(self.walls),
+            'all_food'  : list(self.food_positions),
         }
 
     def execute_action(self, action: str):
@@ -85,7 +83,7 @@ class VisualGridHuntGame:
             self.food_positions.remove(tuple_pos)
             self.score += 20
 
-         # --- LAB 1 STEP 2.3: Check if stepping on toxic trap ---
+        # --- LAB 1 STEP 2.3: Check if stepping on toxic trap ---
         if tuple_pos in self.toxic_traps:
             self.score -= 15  # Penalty for stepping on a trap   
 
@@ -117,6 +115,8 @@ class GridGameGUI:
 
         self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
                                       custom_walls=walls)
+
+        self.agent = SearchAgent()
 
         # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
         max_canvas_dim = 600
@@ -155,7 +155,7 @@ class GridGameGUI:
                     self.canvas.create_text(x1 + self.cell_size / 2, y1 + self.cell_size / 2, text="W", fill="white",
                                             font=("Arial", 8, "bold"))
 
-                    # --- LAB 1 STEP 2.3: Draw Toxic Traps (Purple Shapes) ---
+        # --- LAB 1 STEP 2.3: Draw Toxic Traps (Purple Shapes) ---
         for tx, ty in self.env.toxic_traps:
             offset = self.cell_size * 0.2
             x1 = tx * self.cell_size + offset
@@ -197,7 +197,8 @@ class GridGameGUI:
 
         def step():
             if not self.env.is_done():
-                action = random.choice(['Up', 'Down', 'Left', 'Right'])
+                percept = self.env.get_percept()
+                action = self.agent.sense_and_act(percept)
                 self.env.execute_action(action)
 
                 self.draw_grid()
