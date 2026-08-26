@@ -1,5 +1,6 @@
 # agent.py
 import random
+import math
 from collections import deque
 import heapq
 
@@ -51,11 +52,11 @@ class ModelBasedAgent:
         return action
 
 
-# --- PRACTICAL 3: GOAL-BASED SEARCH AGENT ---
+# --- PRACTICAL 3 & 4: GOAL-BASED SEARCH AGENT ---
 class SearchAgent:
     """
     Goal-Based / Planning Agent.
-    Forms a complete offline plan via BFS / DFS / UCS
+    Forms a complete offline plan via BFS / DFS / UCS / A*
     before executing the first physical action.
     """
 
@@ -69,7 +70,7 @@ class SearchAgent:
 
     def __init__(self):
         self.plan = []          # queue of actions to execute
-        self.active_algo = 'BFS' # 'BFS' | 'DFS' | 'UCS'
+        self.active_algo = 'BFS' # 'BFS' | 'DFS' | 'UCS' | 'AStar'
 
     @staticmethod
     def _reconstruct(parent, goal):
@@ -148,6 +149,55 @@ class SearchAgent:
                     parent[nxt] = (current, action)
         return None
 
+    # --- PRACTICAL 4: HEURISTICS ---
+    def manhattan_distance(self, pos, goal):
+        """Calculates Manhattan distance: |x1 - x2| + |y1 - y2|"""
+        return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
+
+    def euclidean_distance(self, pos, goal):
+        """Calculates Euclidean distance: sqrt((x1 - x2)^2 + (y1 - y2)^2)"""
+        return math.sqrt((pos[0] - goal[0]) ** 2 + (pos[1] - goal[1]) ** 2)
+
+    # --- PRACTICAL 4: A* SEARCH ---
+    def astar_search(self, start, goal, width, height, walls, heuristic_type='manhattan'):
+        if heuristic_type == 'euclidean':
+            h_func = self.euclidean_distance
+        else:
+            h_func = self.manhattan_distance
+
+        frontier = []  # Priority queue
+        reached_states = set()
+        
+        # Initial node: (f_cost, g_cost, current_pos, path_taken)
+        g_start = 0
+        h_start = h_func(start, goal)
+        f_start = g_start + h_start
+        heapq.heappush(frontier, (f_start, g_start, start, []))
+
+        while frontier:
+            f_cost, g_cost, current_pos, path_taken = heapq.heappop(frontier)
+
+            # Goal test
+            if current_pos == goal:
+                return path_taken
+
+            # Skip if already expanded
+            if current_pos in reached_states:
+                continue
+            reached_states.add(current_pos)
+
+            # Expand neighbors
+            for nxt, action in self._neighbours(current_pos, width, height, walls):
+                if nxt not in reached_states:
+                    g_new = g_cost + 1
+                    h_new = h_func(nxt, goal)
+                    f_new = g_new + h_new
+                    
+                    # Push new tuple: (f_new, g_new, position, new_path)
+                    heapq.heappush(frontier, (f_new, g_new, nxt, path_taken + [action]))
+                
+        return None
+
     @staticmethod
     def _closest_food(agent_pos, food_list):
         return min(food_list, key=lambda f: abs(f[0]-agent_pos[0]) + abs(f[1]-agent_pos[1]))
@@ -171,8 +221,26 @@ class SearchAgent:
                 self.plan = self.dfs_search(start, target, width, height, walls)
             elif self.active_algo == 'UCS':
                 self.plan = self.ucs_search(start, target, width, height, walls)
+            elif self.active_algo == 'AStar':
+                self.plan = self.astar_search(start, target, width, height, walls, heuristic_type='manhattan')
 
             if not self.plan:
                 return 'Stay'
 
         return self.plan.pop(0)
+
+
+# ==========================================
+# TESTING CHECKPOINT (Step 1.1)
+# ==========================================
+if __name__ == "__main__":
+    agent = SearchAgent()
+    pos = (0, 0)
+    goal = (3, 4)
+    
+    manhattan_result = agent.manhattan_distance(pos, goal)
+    euclidean_result = agent.euclidean_distance(pos, goal)
+    
+    print(f"Testing Heuristics from {pos} to {goal}:")
+    print(f"Manhattan Distance: {manhattan_result}")  # Expected: 7
+    print(f"Euclidean Distance: {euclidean_result}")  # Expected: 5.0

@@ -116,7 +116,9 @@ class GridGameGUI:
         self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
                                       custom_walls=walls)
 
+        # --- PRACTICAL 4 STEP 1.3: Inject SearchAgent and set to AStar ---
         self.agent = SearchAgent()
+        self.agent.active_algo = 'AStar'  # <--- ADDED THIS LINE
 
         # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
         max_canvas_dim = 600
