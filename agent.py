@@ -3,6 +3,7 @@ import random
 import math
 from collections import deque
 import heapq
+from logic_engine import KnowledgeBase  # --- PRACTICAL 05: Import KB ---
 
 class GreedyGridAgent:
    
@@ -71,6 +72,13 @@ class SearchAgent:
     def __init__(self):
         self.plan = []          # queue of actions to execute
         self.active_algo = 'BFS' # 'BFS' | 'DFS' | 'UCS' | 'AStar'
+        
+        # --- PRACTICAL 05: Initialize KB and define Safety Rules ---
+        self.kb = KnowledgeBase()
+        # Rule 1: TargetVisible ∧ HasDust ⇒ SafeToEngage
+        self.kb.tell_rule(['TargetVisible', 'HasDust'], 'SafeToEngage')
+        # Rule 2: SafeToEngage ∧ BloodseekerMissing ⇒ Retreat
+        self.kb.tell_rule(['SafeToEngage', 'BloodseekerMissing'], 'Retreat')
 
     @staticmethod
     def _reconstruct(parent, goal):
@@ -158,8 +166,21 @@ class SearchAgent:
         """Calculates Euclidean distance: sqrt((x1 - x2)^2 + (y1 - y2)^2)"""
         return math.sqrt((pos[0] - goal[0]) ** 2 + (pos[1] - goal[1]) ** 2)
 
+    # --- PRACTICAL 05: Helper to fetch percepts for a specific tile ---
+    def _get_tile_percepts(self, pos, percept):
+        """
+        Extract real-time percepts for a specific tile.
+        (Stub: Map your actual game percepts to the logical strings here)
+        """
+        facts = []
+        # Example logic (Uncomment and modify based on your actual percept dict):
+        # if pos == percept.get('target_pos'): facts.append('TargetVisible')
+        # if pos in percept.get('dust_tiles', []): facts.append('HasDust')
+        # if percept.get('bloodseeker_missing', False): facts.append('BloodseekerMissing')
+        return facts
+
     # --- PRACTICAL 4: A* SEARCH ---
-    def astar_search(self, start, goal, width, height, walls, heuristic_type='manhattan'):
+    def astar_search(self, start, goal, width, height, walls, heuristic_type='manhattan', percept=None):
         if heuristic_type == 'euclidean':
             h_func = self.euclidean_distance
         else:
@@ -189,6 +210,21 @@ class SearchAgent:
             # Expand neighbors
             for nxt, action in self._neighbours(current_pos, width, height, walls):
                 if nxt not in reached_states:
+                    
+                    # --- PRACTICAL 05: Logical Feasibility Check ---
+                    self.kb.clear_facts()
+                    # Feed current percepts for this specific neighbor tile
+                    for fact in self._get_tile_percepts(nxt, percept):
+                        self.kb.tell_fact(fact)
+                    
+                    # Run Forward Chaining
+                    self.kb.forward_chain()
+                    
+                    # If 'Retreat' is deduced, mark as Infeasible and skip
+                    if 'Retreat' in self.kb.facts:
+                        continue # Skip even if physically reachable
+                    # -----------------------------------------------
+
                     g_new = g_cost + 1
                     h_new = h_func(nxt, goal)
                     f_new = g_new + h_new
@@ -222,7 +258,8 @@ class SearchAgent:
             elif self.active_algo == 'UCS':
                 self.plan = self.ucs_search(start, target, width, height, walls)
             elif self.active_algo == 'AStar':
-                self.plan = self.astar_search(start, target, width, height, walls, heuristic_type='manhattan')
+                # Pass percept down to A* so it can evaluate tile specific facts
+                self.plan = self.astar_search(start, target, width, height, walls, heuristic_type='manhattan', percept=percept)
 
             if not self.plan:
                 return 'Stay'
